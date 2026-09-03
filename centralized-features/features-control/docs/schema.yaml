@@ -62,7 +62,7 @@ file_section_schema:
       schema: provenance_schema
     metadata:
       doc: "File-level metadata for this fragment. version and owner are required."
-      required: false
+      required: true
       type: mapping
       schema: file_metadata_schema
     features:
@@ -117,16 +117,21 @@ file_metadata_schema:
       type: string
 
 # ── feature_group_schema ──────────────────────────────────────────────────────
-# dynamic feature names in the form feature_<module>_<name>  (e.g. feature_email_enabled).
+# Feature name pattern: feature_<domain>[_<subfield>]*[_<semanticsuffix>]?
+# e.g. feature_camera_hdr_supported
 feature_group_schema:
-  doc: "Under one module, various features can exist.
-        Feature name format should be strictly of the form feature_<module>_<feature_name>.
-        ex: feature_email_a here module name is email, and feature name is 'a'."
+  doc: "Feature name pattern: feature_<domain>[_<subfield>]*[_<semanticsuffix>]?
+        feature_          — mandatory fixed prefix.
+        <domain>          — mandatory top-level functional domain (e.g. camera, audio, ai).
+        [_<subfield>]*    — optional, repeatable sub-hierarchy segments.
+        [_<semanticsuffix>]? — optional semantic qualifier (e.g. enabled, supported).
+        Only lowercase letters, digits, and underscores are allowed.
+        Example: feature_camera_hdr_supported (domain=camera, subfield=hdr, semanticsuffix=supported)."
   unknown_fields:
     policy: error
-    message: "Feature name must start with 'feature_' (expected format: feature_<module>_<name>)"
+    message: "Invalid feature name. Expected pattern: feature_<domain>[_<subfield>]*[_<semanticsuffix>]? — only lowercase letters, digits, and underscores"
   dynamic_fields:
-    - pattern: "feature.*"
+    - pattern: "^feature_[a-z0-9]+(_[a-z0-9]+)*$"
       type: mapping
       schema: feature_schema
 
