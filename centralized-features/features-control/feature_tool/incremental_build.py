@@ -11,8 +11,8 @@ import yaml
 import hashlib
 from typing import List
 from common_utils import QtiFeatureLogger
-from stitch_parser import get_combined_content, get_metadata
-from build_types import BuildConfig, BuildPaths, BuildStatus
+from stitch_parser import get_combined_content, get_metadata, ordered_layer_files, section_key
+from build_types import BuildConfig, BuildPaths, BuildStatus, FeatureLayers
 import central_feature_tool_constants as constants
 
 logger = QtiFeatureLogger()
@@ -20,11 +20,7 @@ logger = QtiFeatureLogger()
 
 def get_dict_key(filepath: Path) -> str:
     """Converts a filepath to a dict key."""
-    root = str(Path(filepath).resolve())
-    pwd = str(Path.cwd()) + '/'
-    root = root.replace(pwd, "", 1)
-    key = root.replace("/", "__")
-    return key
+    return section_key(str(filepath))
 
 
 def compute_file_hash(filepath: Path) -> str:
@@ -83,48 +79,66 @@ def dump_hash(combined_content: str, snapshot_yaml: str) -> int:
         return -1
 
 
-def incremental_build(yaml_file_list: List[str], config: BuildConfig, paths: BuildPaths) -> tuple[int, BuildStatus | None]:
+def incremental_build(layers: List[FeatureLayers], config: BuildConfig, paths: BuildPaths) -> tuple[int, BuildStatus | None]:
     try:
         if not os.path.exists(paths.snapshot_yaml) or not os.path.exists(paths.snapshot_artifact):
             logger.info("[incremental_build]: snapshot file not found, running full build...")
             return 0, BuildStatus.FULL_RUN
+        # Must stay argument-for-argument identical to the get_metadata() call in
+        # parse_and_stitch: target_suffix and product are part of the hashed content
         if os.path.exists(config.schema_config_path):
             with open(config.schema_config_path, 'r') as schema_file:
                 schema_dict = yaml.safe_load(schema_file)
             version = schema_dict.get('version', '""')
-            metadata = get_metadata(config.profile, config.target, version)
+            metadata = get_metadata(config.profile, config.target, version,
+                                    config.target_suffix, config.product)
         else:
-            metadata = get_metadata(config.profile, config.target)
+            metadata = get_metadata(config.profile, config.target,
+                                    target_suffix=config.target_suffix,
+                                    product=config.product)
 
-        combined_content = get_combined_content(yaml_file_list)
+        logger.info("[incremental_build]: reading fragment yaml to compute content hash for change detection")
+        combined_content = get_combined_content(ordered_layer_files(layers))
         if combined_content is None:
             logger.error("[incremental_build]: Error reading features yaml")
             return -1, None
         current_combined = metadata + combined_content
         current_hash = hashlib.md5(current_combined.encode()).hexdigest() # calculate the hash of current central yaml
-        
+
         if not os.path.exists(paths.central_yaml):
+            logger.info("[incremental_build]: central yaml artifact missing, running full build...")
             return 0, BuildStatus.FULL_RUN
         with open(paths.snapshot_yaml, 'r') as snap_file:
             stored_data = yaml.safe_load(snap_file)
-        stored_hash = stored_data.get('hash', '')
-        
+        # yaml.safe_load() returns None for an empty file, or a non-dict for
+        # malformed content (e.g. a previous build interrupted mid-write).
+        # Treat either as "no usable snapshot" rather than letting .get()
+        # raise AttributeError -- stored_hash then naturally mismatches
+        # current_hash below, which already triggers FULL_RUN, the same
+        # graceful-degrade behavior used for every other broken-cache case
+        # in this function.
+        stored_hash = stored_data.get('hash', '') if isinstance(stored_data, dict) else ''
+
         if stored_hash != current_hash:
+            logger.info("[incremental_build]: content hash changed since last build, running full build...")
             return 0, BuildStatus.FULL_RUN
         expected_central_hash = hashlib.md5((constants.CENTRAL_YAML_HEADER + current_combined).encode()).hexdigest()
-        
-        with open(paths.central_yaml, 'r') as yaml_file:  # 
+
+        with open(paths.central_yaml, 'r') as yaml_file:
             actual_central_hash = hashlib.md5(yaml_file.read().encode()).hexdigest()
         if actual_central_hash != expected_central_hash:
+            logger.info("[incremental_build]: central yaml on disk does not match the expected hash (edited manually?), running full build...")
             return 0, BuildStatus.FULL_RUN
-        
+
         with open(paths.snapshot_artifact, 'r') as yaml_artifact_hash: # check artifact yaml
             stored_artifact_hashes = yaml.safe_load(yaml_artifact_hash)
         current_artifact_hash = get_artifact_hash(paths.gen_out_dir)
         if current_artifact_hash is None or current_artifact_hash != stored_artifact_hashes:
+            logger.info("[incremental_build]: generated artifact hash changed since last build, running full build...")
             return 0, BuildStatus.FULL_RUN
+        logger.info("[incremental_build]: content and artifact hashes both unchanged, no build needed")
         return 0, BuildStatus.NO_CHANGE
-    
+
     except Exception as e:
         logger.error(f"[incremental_build]: Exception in incremental build {e}")
         return -1, None

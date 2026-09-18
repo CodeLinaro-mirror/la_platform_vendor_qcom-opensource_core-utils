@@ -49,6 +49,16 @@ central_metadata_schema:
     target:
       required: true
       type: string
+    target_suffix:
+      doc: "TARGET_BOARD_SUFFIX used to select the QC per-target_suffix overlay.
+            Empty string when the target has no suffix (e.g. art, pineapple)."
+      required: false
+      type: string
+    product:
+      doc: "TARGET_PRODUCT used to select the OEM per-product overlay.
+            Empty string when no product was supplied."
+      required: false
+      type: string
 
 # ── file_section_schema ───────────────────────────────────────────────────────
 # One entry per source YAML file aggregated into the central file.
