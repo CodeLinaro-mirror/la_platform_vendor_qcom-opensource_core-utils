@@ -42,6 +42,7 @@ FIRMWARE_MOUNT_POINT := $(TARGET_ROOT_OUT)/firmware
 BT_FIRMWARE_MOUNT_POINT := $(TARGET_ROOT_OUT)/bt_firmware
 SOCCP_FIRMWARE_MOUNT_POINT := $(TARGET_OUT_VENDOR)/soccp_firmware
 DCP_FIRMWARE_MOUNT_POINT := $(TARGET_OUT_VENDOR)/dcp_firmware
+APDP_FIREWHEEL_MOUNT_POINT := $(TARGET_OUT_VENDOR)/apdp_firewheel
 DSP_MOUNT_POINT := $(TARGET_ROOT_OUT)/dsp
 PERSIST_MOUNT_POINT := $(TARGET_ROOT_OUT)/persist
 ALL_DEFAULT_INSTALLED_MODULES += $(FIRMWARE_MOUNT_POINT) \
@@ -79,6 +80,11 @@ $(DCP_FIRMWARE_MOUNT_POINT):
 	@echo "Creating $(DCP_FIRMWARE_MOUNT_POINT)"
 	@mkdir -p $(TARGET_ROOT_OUT)/dcp_firmware
 	@mkdir -p $(TARGET_RECOVERY_ROOT_OUT)/dcp_firmware
+
+$(APDP_FIREWHEEL_MOUNT_POINT):
+	@echo "Creating $(APDP_FIREWHEEL_MOUNT_POINT)"
+	@mkdir -p $(TARGET_ROOT_OUT)/apdp_firewheel
+	@mkdir -p $(TARGET_RECOVERY_ROOT_OUT)/apdp_firewheel
 
 #----------------------------------------------------------------------
 # Generate persist image (persist.img)
