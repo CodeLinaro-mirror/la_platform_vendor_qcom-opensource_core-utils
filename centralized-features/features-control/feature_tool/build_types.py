@@ -25,8 +25,31 @@ class BuildConfig:
     schema_config_path: str
     profile:            str
     target:             str
+    target_suffix:      str = ''
+    product:            str = ''
     build_variant:      str = 'vendor'
     extra_params:       dict = field(default_factory=dict)
+
+
+@dataclass
+class FeatureLayers:
+    """The overlay layers resolved for one module's <profile>/<target> directory.
+
+    baseline is always present; the two overlays are None when the caller did
+    not supply the corresponding variable, or when the file does not exist.
+    """
+    platform_dir:    str
+    baseline:        str
+    suffix_overlay:  str | None = None
+    product_overlay: str | None = None
+
+    def overlay_files(self) -> list:
+        """Overlay files only, in the order they must be applied (low -> high)."""
+        return [f for f in (self.suffix_overlay, self.product_overlay) if f]
+
+    def ordered_files(self) -> list:
+        """All layer files in override priority order: baseline, suffix, product."""
+        return [self.baseline] + self.overlay_files()
 
 
 @dataclass
@@ -55,3 +78,4 @@ class StitchResult:
     feature_dict:     dict
     schema_dict:      dict
     combined_content: str
+    layers:           list = field(default_factory=list)
