@@ -6,6 +6,14 @@ CREATED_BY      = "centralized_featurization_tool"
 DEFAULT_PROFILE = "default"
 SCHEMA_FILE_PATH = "vendor/qcom/opensource/core-utils/centralized-features/features-control/docs/schema.yaml"
 
+# dependency validation levels
+DEPENDENCY_VALIDATION_ENFORCING     = "enforcing"   # Build stops after reporting violations
+DEPENDENCY_VALIDATION_WARNING       = "warning"     # violations are reported only
+DEFAULT_DEPENDENCY_VALIDATION_LEVEL = DEPENDENCY_VALIDATION_ENFORCING
+
+# List of targets with warning-level dependency validation.
+DEPENDENCY_VALIDATION_WARNING_TARGETS = []
+
 # Overlay layout under <module>/<profile>/<target>/ :
 #
 #   features-value.yaml                                  platform baseline (mandatory)

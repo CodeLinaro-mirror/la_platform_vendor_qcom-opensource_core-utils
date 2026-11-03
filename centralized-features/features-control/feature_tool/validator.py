@@ -5,6 +5,7 @@ import re
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional, Tuple
 from common_utils import QtiFeatureUtils, QtiFeatureLogger, QtiFeatureConstants
+import central_feature_tool_constants as constants
 from dataclasses import dataclass
 
 class ValidationError(Exception):
@@ -875,28 +876,43 @@ class QtiFeatureValidator:
         except ValidationError as e:
             return False, str(e)
 
-    def validate_dependency(self, feature_dict: Dict) -> int:
+    def validate_dependency(self, feature_dict: Dict,
+                            dependency_validation_level: str = constants.DEFAULT_DEPENDENCY_VALIDATION_LEVEL) -> int:
         """
-        Iterate over all features and validate each feature’s depends_on expression, 
+        Iterate over all features and validate each feature’s depends_on expression,
         reporting all features that fail validation along with the corresponding reasons.
+        Violations are errors (returns -1) at 'enforcing', warnings (returns 0) at 'warning'.
         """
-        ret = 0
+        violations: List[str] = []
         for feature_name, feature in feature_dict.items():
             if 'depends_on' not in feature:
                 continue
             depends_on = feature['depends_on']
             if not isinstance(depends_on, str):
-                QtiFeatureLogger.error(f"[Validator] Feature '{feature_name}': depends_on expression '{depends_on}' must be a string")
-                ret = -1
+                violations.append(f"[Validator] Feature '{feature_name}': depends_on expression '{depends_on}' must be a string")
                 continue
             depends_on = depends_on.strip()
             if len(depends_on) == 0:
                 continue
-            result, error = self.evaluate_depends_on(depends_on, feature_dict)
+            try:
+                result, error = self.evaluate_depends_on(depends_on, feature_dict)
+            except Exception as e:
+                result, error = False, (f"failed to evaluate depends_on expression '{depends_on}': "
+                                        f"{type(e).__name__}: {e}")
             if not result:
-                ret = -1
-                QtiFeatureLogger.error(f"[Validator] Feature '{feature_name}': {error}")
-        return ret
+                violations.append(f"[Validator] Feature '{feature_name}': {error}")
+
+        if not violations:
+            QtiFeatureLogger.info("[Validator] dependency validation successful")
+            return 0
+        if dependency_validation_level == constants.DEPENDENCY_VALIDATION_WARNING:
+            for violation in violations:
+                QtiFeatureLogger.warning(violation)
+            return 0
+        else:
+            for violation in violations:
+                QtiFeatureLogger.error(violation)
+            return -1
 
     def validate_schema(self, central_feature_dict: Dict, schema_dict: Dict) -> int:
         if not schema_dict:
@@ -912,27 +928,3 @@ class QtiFeatureValidator:
             else:
                 QtiFeatureLogger.warning(f"[Validator] {issue}")
         return ret
-
-    def validate(self, central_feature_dict: Dict, schema_dict: Dict) -> int:
-        """
-        Input :
-            central_feature_dict:  produced by the Stitch + Parser stage
-            schema_dict: in-memory schema definition used by validation stage
-
-        Return:
-            0: validation completed successfully
-            -1: validation failed
-        """
-        ret = self.validate_schema(central_feature_dict, schema_dict)
-        if ret != 0:
-            QtiFeatureLogger.error("[Validator] Schema validation: FAILED")
-            return ret
-        QtiFeatureLogger.info("[Validator] Schema validation: SUCCEEDED")
-        feature_dict = QtiFeatureUtils.get_all_feature_nodes(central_feature_dict)
-        ret = self.validate_dependency(feature_dict)
-        if ret != 0:
-            QtiFeatureLogger.error("[Validator] Dependency validation: FAILED")
-            return ret
-        else:
-            QtiFeatureLogger.info("[Validator] Dependency validation: SUCCEEDED")
-        return 0
