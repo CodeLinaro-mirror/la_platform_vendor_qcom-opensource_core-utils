@@ -72,6 +72,7 @@ vendor_qssi_mapping_dict = {
     "qssi" : ["qssi","anorak"],
     "qssi_xrl" : ["qssi_xrl","seraph","neo61"],
     "qssi_wear" : ["qssi_wear", "vienna64"],
+    "qssi_wear_lite" : ["qssi_wear_lite", "vienna64_lite"],
     "qssi_wear32" : ["qssi_wear32", "pitti_32go"],
 }
 
