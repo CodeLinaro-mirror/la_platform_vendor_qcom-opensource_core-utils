@@ -33,6 +33,42 @@ def parser_config() -> ArgumentParser:
     return parser
 
 
+def get_dependency_validation_level(target: str) -> str:
+    """
+    Determine effective dependency validation level.
+
+    Priority: Environment variable > DEPENDENCY_VALIDATION_WARNING_TARGETS > default
+
+    INPUT:
+        target: build target name
+    OUTPUT:
+        CFC_DEPENDENCY_VALIDATION_LEVEL when set to a known level,
+        DEPENDENCY_VALIDATION_WARNING when target matches DEPENDENCY_VALIDATION_WARNING_TARGETS,
+        DEPENDENCY_VALIDATION_ENFORCING otherwise.
+    """
+    # Priority 1: Environment variable
+    # Switch the dependency validation level for a local build without editing the tool,
+    # e.g. "export CFC_DEPENDENCY_VALIDATION_LEVEL=warning". An unknown value is ignored.
+    env_name = "CFC_DEPENDENCY_VALIDATION_LEVEL"
+    level = os.environ.get(env_name, "").strip()
+    if level:
+        if level in (constants.DEPENDENCY_VALIDATION_ENFORCING, constants.DEPENDENCY_VALIDATION_WARNING):
+            logger.info(f"[main]: dependency validation level set to '{level}' (env {env_name}={level})")
+            return level
+        logger.warning(f"[main]: invalid env {env_name}='{level}' (expected "
+                       f"'{constants.DEPENDENCY_VALIDATION_ENFORCING}' or '{constants.DEPENDENCY_VALIDATION_WARNING}')")
+
+    # Priority 2: Check if target is in DEPENDENCY_VALIDATION_WARNING_TARGETS list
+    if target in constants.DEPENDENCY_VALIDATION_WARNING_TARGETS:
+        logger.info(f"[main]: dependency validation level set to '{constants.DEPENDENCY_VALIDATION_WARNING}' "
+                   f"(target '{target}' in DEPENDENCY_VALIDATION_WARNING_TARGETS)")
+        return constants.DEPENDENCY_VALIDATION_WARNING
+
+    # Priority 3: Default
+    logger.info(f"[main]: dependency validation level set to '{constants.DEFAULT_DEPENDENCY_VALIDATION_LEVEL}' (default)")
+    return constants.DEFAULT_DEPENDENCY_VALIDATION_LEVEL
+
+
 def resolve_feature_layers(config: BuildConfig) -> tuple[int, list]:
     """Three-step layered discovery.
 
@@ -138,11 +174,11 @@ def run(config: BuildConfig, paths: BuildPaths, layers: list) -> int:
     logger.info("[main]: overlay merge successful")
 
     # depends_on has to be evaluated against the effective post-override values.
-    ret = validator.validate_dependency(QtiFeatureUtils.get_all_feature_nodes(merged_dict))
+    ret = validator.validate_dependency(QtiFeatureUtils.get_all_feature_nodes(merged_dict),
+                                        config.dependency_validation_level)
     if ret != 0:
         logger.error(f"[main]: dependency validation failed for target: {config.target} and profile: {config.profile}")
         return -1
-    logger.info("[main]: dependency validation successful")
 
     generator = QtiFeatureGenerator()
     ret = generator.generate(merged_dict, paths.gen_out_dir, build_variant=config.build_variant)
@@ -182,6 +218,7 @@ def main() -> int:
     args = parser.parse_args()
 
     build_variant = constants.get_variant(args.target)
+    dependency_validation_level = get_dependency_validation_level(args.target)
     schema = args.schema or constants.SCHEMA_FILE_PATH
 
     config = BuildConfig(
@@ -193,13 +230,15 @@ def main() -> int:
         target_suffix=args.target_suffix,
         product=args.product,
         build_variant=build_variant,
+        dependency_validation_level=dependency_validation_level,
         extra_params=args.params,
     )
     paths = BuildPaths(out_dir=args.out_dir, build_variant=build_variant)
 
     logger.info("[main]: Starting...")
     logger.info(f"[main]: target={config.target} target_suffix='{config.target_suffix}' "
-                f"product='{config.product}' profile={config.profile}")
+                f"product='{config.product}' profile={config.profile} "
+                f"dependency_validation_level={config.dependency_validation_level}")
     logger.info("[main]: Resolving feature layers")
     ret, layers = resolve_feature_layers(config)
     if ret != 0:

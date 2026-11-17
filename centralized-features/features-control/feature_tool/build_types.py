@@ -28,6 +28,7 @@ class BuildConfig:
     target_suffix:      str = ''
     product:            str = ''
     build_variant:      str = 'vendor'
+    dependency_validation_level: str = constants.DEFAULT_DEPENDENCY_VALIDATION_LEVEL
     extra_params:       dict = field(default_factory=dict)
 
 
