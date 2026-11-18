@@ -355,8 +355,8 @@ def main():
 
     # gen4_gvm_gy pairs with qssi_au on vendor version 16, qssi_au_64 otherwise.
   if board_shipping_api_level == '202504':
-    vendor_qssi_mapping_dict["qssi_au"] = ["msmnile_au", "sm6150_au", "msmnile_gvmq", "gen4_gvm", "gen4_gvm_qmaa", "gen4_gvm_sdvcomm", "msmnile_gvmq_vcu", "msmnile_gvmq_s_u", "msmnile_au_s_u", "sm6150_au_s_u", "msmnile_au_t", "gen4_gvm_cmu", "gen4_gvm_vcu", "gen4_gvm_gy"]
-    vendor_qssi_mapping_dict["qssi_au_64"] = ["gen5_gvm_gy", "gen5_gvm", "gen5_gvm_cmu", "gen5_gvm_qmaa", "gen4_gvm_gy_qmaa"]
+    vendor_qssi_mapping_dict["qssi_au"] = ["msmnile_au", "sm6150_au", "msmnile_gvmq", "gen4_gvm", "gen4_gvm_qmaa", "gen4_gvm_sdvcomm", "msmnile_gvmq_vcu", "msmnile_gvmq_s_u", "msmnile_au_s_u", "sm6150_au_s_u", "msmnile_au_t", "gen4_gvm_cmu", "gen4_gvm_vcu", "gen4_gvm_gy", "gen4_gvm_gy_qmaa"]
+    vendor_qssi_mapping_dict["qssi_au_64"] = ["gen5_gvm_gy", "gen5_gvm", "gen5_gvm_cmu", "gen5_gvm_qmaa"]
   else:
     vendor_qssi_mapping_dict["qssi_au"] = ["msmnile_au", "sm6150_au", "msmnile_gvmq", "gen4_gvm", "gen4_gvm_qmaa", "gen4_gvm_sdvcomm", "msmnile_gvmq_vcu", "msmnile_gvmq_s_u", "msmnile_au_s_u", "sm6150_au_s_u", "msmnile_au_t", "gen4_gvm_cmu", "gen4_gvm_vcu"]
     vendor_qssi_mapping_dict["qssi_au_64"] = ["gen5_gvm_gy", "gen5_gvm", "gen5_gvm_cmu", "gen5_gvm_qmaa", "gen4_gvm_gy_qmaa", "gen4_gvm_gy"]
