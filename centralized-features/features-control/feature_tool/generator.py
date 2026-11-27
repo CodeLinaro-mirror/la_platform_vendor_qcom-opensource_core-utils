@@ -40,7 +40,7 @@ class IGenerator(ABC):
                 os.makedirs(output_dir, exist_ok=True)
             self.generate_header()
         except Exception as e:
-            QtiFeatureLogger.error(f"Error creating folder {out_dir}: {e}")
+            QtiFeatureLogger.error(f"[generator]: Error creating folder {out_dir}: {e}")
             return -1
         return 0
 
@@ -73,12 +73,12 @@ class IGenerator(ABC):
         # Finalize and write output file.
         try:
             self.generate_tail()
-            QtiFeatureLogger.info(f"Writing file: {self.output_file_path_rel}")
+            QtiFeatureLogger.info(f"[generator]: Writing file: {self.output_file_path_rel}")
             with open(self.output_file_path_rel, "w", encoding="utf-8") as file:
                 file.write("".join(self.output_file_features_str))
                 file.write("".join(self.output_file_values_str))
         except Exception as e:
-            QtiFeatureLogger.error(f"Error writing file: {self.output_file_path_rel} error: {e}")
+            QtiFeatureLogger.error(f"[generator]: Error writing file: {self.output_file_path_rel} error: {e}")
             return -1
         return 0
 
@@ -131,7 +131,7 @@ class MakeGenerator(IGenerator):
             case QtiFeatureConstants.FEATURE_TYPE_STRING:
                 self.output_file_features_str.append(f"{feature_key.upper()} := {self.escape(feature_node[QtiFeatureConstants.FEATURE_VALUE_KEY])}\n")
             case _:
-                QtiFeatureLogger.info(f"generate artifact of scope {self.scope()}, key: {feature_key}, unsupported type: {feature_type}")
+                QtiFeatureLogger.info(f"[generator]: generate artifact of scope {self.scope()}, key: {feature_key}, unsupported type: {feature_type}")
                 return -1
         return 0
 
@@ -179,7 +179,7 @@ class NativeGenerator(IGenerator):
             case QtiFeatureConstants.FEATURE_TYPE_STRING:
                 self.output_file_values_str.append(f"#define {feature_key.upper()} {self.escape(feature_node[QtiFeatureConstants.FEATURE_VALUE_KEY])}\n")
             case _:
-                QtiFeatureLogger.info(f"generate artifact of scope {self.scope()}, key: {feature_key}, unsupported type: {feature_type}")
+                QtiFeatureLogger.info(f"[generator]: generate artifact of scope {self.scope()}, key: {feature_key}, unsupported type: {feature_type}")
                 return -1
         return 0
 
@@ -211,7 +211,7 @@ class JavaGenerator(IGenerator):
             case QtiFeatureConstants.FEATURE_TYPE_STRING:
                 self.output_file_values_str.append(f"    public static final String {feature_key.upper()} = {self.escape(feature_node[QtiFeatureConstants.FEATURE_VALUE_KEY])};\n")
             case _:
-                QtiFeatureLogger.info(f"generate artifact of scope {self.scope()}, key: {feature_key}, unsupported type: {feature_type}")
+                QtiFeatureLogger.info(f"[generator]: generate artifact of scope {self.scope()}, key: {feature_key}, unsupported type: {feature_type}")
                 return -1
         return 0
 
@@ -390,7 +390,7 @@ class QtiFeatureGenerator:
         if build_variant != "qssi":
             generators.append(RuntimeNativeGenerator())
         else:
-            QtiFeatureLogger.info("build_variant=qssi: skipping runtime artifact generation (cap_runtime_data.h)")
+            QtiFeatureLogger.info("[generator]: build_variant=qssi: skipping runtime artifact generation (cap_runtime_data.h)")
 
         all_scope_gen = AllScopeGenerator(generators)
         self.registry = {generator.scope(): generator for generator in generators}
@@ -414,31 +414,31 @@ class QtiFeatureGenerator:
         """
         self.registry.clear()      # Clear any previous registry state
         if not feature_dict:
-            QtiFeatureLogger.warning("Feature dictionary is empty, no artifacts will be generated")
+            QtiFeatureLogger.warning("[generator]: Feature dictionary is empty, no artifacts will be generated")
             return 0
 
-        QtiFeatureLogger.info("Registering generators...")
+        QtiFeatureLogger.info("[generator]: Registering generators...")
         if (self.register_generators(out_dir, build_variant) != 0):
-            QtiFeatureLogger.error("Failed to register generators")
+            QtiFeatureLogger.error("[generator]: Failed to register generators")
             return -1
 
-        QtiFeatureLogger.info("Generating artifacts...")
+        QtiFeatureLogger.info("[generator]: Generating artifacts...")
         for feature_key, feature_node in QtiFeatureUtils.iter_feature_nodes(feature_dict):
             scope_list = feature_node[QtiFeatureConstants.FEATURE_SCOPE_KEY]
             if QtiFeatureConstants.FEATURE_SCOPE_ALL in scope_list:
                 if self.registry[QtiFeatureConstants.FEATURE_SCOPE_ALL].generate_artifact(feature_key, feature_node) != 0:
-                    QtiFeatureLogger.error(f"Feature '{feature_key}' failed for scope '{QtiFeatureConstants.FEATURE_SCOPE_ALL}'")
+                    QtiFeatureLogger.error(f"[generator]: Feature '{feature_key}' failed for scope '{QtiFeatureConstants.FEATURE_SCOPE_ALL}'")
                     return -1
                 continue
             for scope in dict.fromkeys(scope_list):
                 if scope not in self.registry:
                     continue   # scope not registered (e.g. runtime skipped for qssi)
                 if self.registry[scope].generate_artifact(feature_key, feature_node) != 0:
-                    QtiFeatureLogger.error(f"Feature '{feature_key}' failed for scope '{scope}'")
+                    QtiFeatureLogger.error(f"[generator]: Feature '{feature_key}' failed for scope '{scope}'")
                     return -1
         for scope in self.registry.keys():
             if (self.registry[scope].complete() != 0):
                 return -1
-        QtiFeatureLogger.info("Generating artifacts completed!!!")
-        QtiFeatureLogger.info("The generator tool is completed!!!")
+        QtiFeatureLogger.info("[generator]: Generating artifacts completed!!!")
+        QtiFeatureLogger.info("[generator]: The generator tool is completed!!!")
         return 0

@@ -184,25 +184,45 @@ PREBUILD_STAGES=all
 # Set via --cfc.<key>=<value>.
 CFC_PROFILE=default
 
+# Target override for run_cfc_setup, used when TARGET_BOARD_PLATFORM is not
+# exported. Set via --cfc_target=<value>.
+CFC_TARGET_FLAG=""
+
+# Companion suffix for CFC_TARGET_FLAG. Set via --cfc_target_suffix=<value>.
+CFC_TARGET_SUFFIX_FLAG=""
+
 # CFC master switch.  Set and exported by core-utils/vendorsetup.sh; the
 # expansion below only supplies a default if that was never sourced.
 ENABLE_CENTRALIZED_FEATURE_CONTROL=${ENABLE_CENTRALIZED_FEATURE_CONTROL:-false}
 
 # run_cfc_setup [side] [profile]
-#   side:    "qssi" | "vendor" | "" (auto-detect from TARGET_BOARD_PLATFORM)
+#   side:    "qssi" | "vendor" | "" (auto-detect from target)
 #   profile: feature profile name; default "default"
+# target and target_suffix are always taken together from one source:
+# CFC_TARGET_FLAG + CFC_TARGET_SUFFIX_FLAG if CFC_TARGET_FLAG is set,
+# else TARGET_BOARD_PLATFORM + TARGET_BOARD_SUFFIX. product is always TARGET_PRODUCT.
 # Returns 0 on success, 1 on bad args / missing env, or the feature_tool exit
 # code. Callers must check ENABLE_CENTRALIZED_FEATURE_CONTROL before calling.
-# Note: TARGET_BOARD_PLATFORM must be set (normally done by lunch); the function
-# will return 1 immediately if it is missing.
+# Note: TARGET_BOARD_PLATFORM is only required when CFC_TARGET_FLAG is empty
+# (normally set by lunch); the function returns 1 immediately if both are unset.
 run_cfc_setup() {
     local side="$1"
     local profile="${2:-default}"
+    local target="$CFC_TARGET_FLAG"
+    local target_suffix="$CFC_TARGET_SUFFIX_FLAG"
 
-    if [ -z "$TARGET_BOARD_PLATFORM" ]; then
-        echo "[cfc_setup] error: TARGET_BOARD_PLATFORM not set; please lunch first." >&2
-        return 1
+    if [ -z "$target" ]; then
+        if [ -n "$target_suffix" ]; then
+            echo "[cfc_setup] warning: --cfc_target_suffix given without --cfc_target; ignoring it" >&2
+        fi
+        if [ -z "$TARGET_BOARD_PLATFORM" ]; then
+            echo "[cfc_setup] error: TARGET_BOARD_PLATFORM not set; please lunch first." >&2
+            return 1
+        fi
+        target="$TARGET_BOARD_PLATFORM"
+        target_suffix="$TARGET_BOARD_SUFFIX"
     fi
+    local product="$TARGET_PRODUCT"
     if [ -z "$QTI_BUILDTOOLS_DIR" ]; then
         echo "[cfc_setup] error: QTI_BUILDTOOLS_DIR not set." >&2
         return 1
@@ -215,21 +235,22 @@ run_cfc_setup() {
     fi
 
     if [ -z "$side" ]; then
-        if [[ "$TARGET_BOARD_PLATFORM" == qssi* ]]; then
+        if [[ "$target" == qssi* ]]; then
             side="qssi"
         else
             side="vendor"
         fi
     fi
 
+    # Feature YAML soft link lives under the defs directory.
     local input_path out_dir
     case "$side" in
         qssi)
-            input_path="vendor/qcom/features/system"
+            input_path="vendor/qcom/defs/feature-defs/system"
             out_dir="vendor/qcom/opensource/core-utils/centralized-features/"
             ;;
         vendor)
-            input_path="vendor/qcom/features/vendor"
+            input_path="vendor/qcom/defs/feature-defs/vendor"
             out_dir="vendor/qcom/opensource/core-utils-vendor/centralized-features-vendor/"
             ;;
         *)
@@ -239,17 +260,19 @@ run_cfc_setup() {
     esac
 
     echo "============================================"
-    log "Command: \"run_cfc_setup ${side} $profile\""
-    echo "[cfc_setup] side=$side profile=$profile target=$TARGET_BOARD_PLATFORM"
+    echo "Command: \"run_cfc_setup ${side} $profile\""
+    echo "[cfc_setup] side=$side profile=$profile target=$target target_suffix=$target_suffix product=$product"
     echo "[cfc_setup] input=$input_path"
     echo "[cfc_setup] out=$out_dir"
     echo "============================================"
 
     python -B "$feature_tool" \
-        --input_path "$input_path" \
-        --profile    "$profile" \
-        --target     "$TARGET_BOARD_PLATFORM" \
-        --out_dir    "$out_dir"
+        --input_path    "$input_path" \
+        --profile       "$profile" \
+        --target        "$target" \
+        --target_suffix "$target_suffix" \
+        --product       "$product" \
+        --out_dir       "$out_dir"
     return $?
 }
 
@@ -292,6 +315,26 @@ while [[ $# -gt 0 ]]
             # exactly as it would if --cfc.profile never existed.
             if [ "$ENABLE_CENTRALIZED_FEATURE_CONTROL" = true ]; then
                 CFC_PROFILE="${arg#--cfc.profile=}"
+            else
+                MAKE_ARGUMENTS+=("$1")
+            fi
+            shift
+            ;;
+        --cfc_target=*)
+            # Parse only when CFC is on; otherwise this arg falls through
+            # exactly as it would if --cfc_target never existed.
+            if [ "$ENABLE_CENTRALIZED_FEATURE_CONTROL" = true ]; then
+                CFC_TARGET_FLAG="${arg#--cfc_target=}"
+            else
+                MAKE_ARGUMENTS+=("$1")
+            fi
+            shift
+            ;;
+        --cfc_target_suffix=*)
+            # Parse only when CFC is on; otherwise this arg falls through
+            # exactly as it would if --cfc_target_suffix never existed.
+            if [ "$ENABLE_CENTRALIZED_FEATURE_CONTROL" = true ]; then
+                CFC_TARGET_SUFFIX_FLAG="${arg#--cfc_target_suffix=}"
             else
                 MAKE_ARGUMENTS+=("$1")
             fi
