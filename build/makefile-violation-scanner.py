@@ -91,6 +91,7 @@ vendor_qssi_mapping_dict = {
      "qssi_xrl" : ["qssi_xrl","seraph","neo61"],
      "qssi_wear" : ["qssi_wear"],
      "qssi_au": ["qssi_au", "msmnile_au","msmnile_gvmq","gen4_gvm","gen4_gvm_gy"],
+     "qssi_au_64": ["qssi_au_64", "gen5_gvm_gy", "gen5_gvm", "gen5_gvm_sgt", "gen5_gvm_qmaa", "gen5_gvm_cmu", "sa2390_au"],
 }
 
 for qssi,targets in vendor_qssi_mapping_dict.items():
