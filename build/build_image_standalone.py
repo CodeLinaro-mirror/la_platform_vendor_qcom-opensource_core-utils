@@ -344,7 +344,6 @@ def main():
   try:
     with open(qssi_target_mapping_file, 'r') as api_level_file:
       board_shipping_api_level = api_level_file.read().strip()
-      os.remove(qssi_target_mapping_file)
     logging.info('Read QSSI_TARGET_MAPPING_LEVEL=%s from %s',
                  board_shipping_api_level, qssi_target_mapping_file)
   except FileNotFoundError:
